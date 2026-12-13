@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>像素畫工作室 Pixel Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;background:#17141f;color:#f2eefc}
+header{padding:14px 16px 6px}h1{margin:0;font-size:24px}header p{margin:4px 0;color:#b9aede;font-size:13px}
+main{display:flex;flex-wrap:wrap;gap:12px;padding:10px 14px;max-width:1200px;margin:auto}
+.panel{background:#241e33;border:1px solid #3a3157;border-radius:14px;padding:12px}
+#stage{flex:1 1 340px;text-align:center}
+canvas#cv{background:#fff;border-radius:8px;touch-action:none;max-width:100%;image-rendering:pixelated;cursor:crosshair}
+button,select,input[type=color]{background:#332a4d;color:#fff;border:1px solid #55487e;border-radius:9px;padding:7px 10px;font-size:14px;cursor:pointer}
+button.on{background:#ffcf3f;color:#241e00;border-color:#ffcf3f;font-weight:700}
+button:active{transform:scale(.97)}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+.side{flex:1 1 280px;display:flex;flex-direction:column;gap:12px}
+h2{font-size:15px;margin:0 0 8px;color:#ffcf3f}
+.sw{width:30px;height:30px;border-radius:7px;border:2px solid #0006;cursor:pointer;padding:0}
+.sw.on{outline:3px solid #ffcf3f}
+.list div{display:flex;gap:5px;align-items:center;padding:5px;border-radius:8px;margin:3px 0;background:#2d2547;font-size:13px}
+.list div.on{background:#4a3a7a;outline:1px solid #ffcf3f}
+.list span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini{padding:3px 7px;font-size:12px}
+input[type=range]{accent-color:#ffcf3f}
+label{font-size:13px;color:#cfc6ea}
+footer{padding:16px;font-size:12px;color:#9a8fc0;max-width:1200px;margin:auto;line-height:1.7}
+#preview{image-rendering:pixelated;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/16px 16px;border-radius:8px}
+.frameBtn.on{background:#ffcf3f;color:#241e00}
+</style></head><body>
+<header><h1>🎮 像素畫工作室</h1><p>圖層 × 動畫影格 × 洋蔥皮 — 在瀏覽器裡畫出你的像素角色與小動畫。</p></header>
+<main>
+<section class="panel" id="stage">
+<div class="row" id="tools"></div>
+<div class="row">
+<label>畫布 <select id="sizeSel"><option>16</option><option>24</option><option selected>32</option><option>48</option><option>64</option></select></label>
+<label>縮放 <input type="range" id="zoom" min="6" max="28" value="14"></label>
+<label><input type="checkbox" id="gridChk" checked> 格線</label>
+<label><input type="checkbox" id="onionChk"> 洋蔥皮</label>
+<button id="undoBtn">↩ 復原</button><button id="redoBtn">↪ 重做</button>
+<button id="clearBtn">🗑 清除圖層</button>
+</div>
+<canvas id="cv" width="448" height="448"></canvas>
+<div class="row"><strong>影格</strong><span id="frames" class="row" style="margin:0"></span>
+<button id="addFrame">＋影格</button><button id="dupFrame">複製影格</button><button id="delFrame">刪影格</button></div>
+<div class="row"><button id="playBtn">▶ 播放預覽</button>
+<label>FPS <input type="range" id="fps" min="1" max="24" value="8"><span id="fpsV">8</span></label>
+<canvas id="preview" width="128" height="128"></canvas></div>
+</section>
+<div class="side">
+<section class="panel"><h2>🎨 顏色</h2>
+<div class="row"><select id="palSel"></select><input type="color" id="colorPick" value="#e63946">
+<span id="curColor" style="font-family:monospace"></span></div>
+<div class="row" id="palette"></div>
+<div class="row"><label>最近使用</label><span id="recent" class="row" style="margin:0"></span></div>
+</section>
+<section class="panel"><h2>🧱 圖層（上層在上）</h2><div class="list" id="layers"></div>
+<div class="row"><button id="addLayer">＋新增圖層</button></div></section>
+<section class="panel"><h2>💾 匯出與專案</h2>
+<div class="row"><label>放大倍率 <select id="scaleSel"><option>4</option><option selected>8</option><option>16</option><option>32</option></select></label></div>
+<div class="row"><button id="expPng">⬇ 匯出 PNG</button><button id="expSheet">⬇ Sprite Sheet</button></div>
+<div class="row"><button id="saveBtn">儲存到本機</button><button id="loadBtn">載入本機存檔</button></div>
+<div class="row"><button id="expJson">匯出 JSON</button><label>匯入 JSON <input type="file" id="impJson" accept=".json,application/json"></label></div>
+<p style="font-size:12px;color:#b9aede">註：本工具不提供 GIF 匯出（避免產生損壞檔案）；動畫請用 Sprite Sheet 匯出後自行組裝。</p>
+<div id="msg" role="status" style="font-size:13px;color:#8be9a8"></div>
+</section>
+</div>
+</main>
+<footer>免責聲明與隱私：本工具僅供創作與教育用途。所有繪圖皆在本機處理、<b>不上傳</b>任何作品或資料至伺服器；存檔僅保存在你瀏覽器的 localStorage，清除瀏覽器資料即會刪除。匯出的 PNG／JSON 由你的裝置直接下載。請自行備份重要作品。</footer>
+<script>
+"use strict";
+const PALETTES={
+"復古遊戲機":["#0f380f","#306230","#8bac0f","#9bbc0f","#1a1c2c","#5d275d","#b13e53","#ef7d57","#ffcd75","#a7f0d1","#41a6f6","#257179","#29366f","#3b5dc9","#73eff7","#f4f4f4"],
+"基本色":["#000000","#ffffff","#e63946","#f77f00","#fcbf49","#2a9d8f","#4361ee","#7209b7","#ff70a6","#8d6e63","#90e0a8","#ffd6a5","#caf0f8","#6c757d","#343a40","#ffe5ec"],
+"粉彩夢境":["#ffc8dd","#ffafcc","#bde0fe","#a2d2ff","#cdb4db","#ffc6ff","#fdffb6","#caffbf","#9bf6ff","#ffffff","#f1c0e8","#cfbaf0"],
+"大地自然":["#283618","#606c38","#dda15e","#bc6c25","#fefae0","#7f4f24","#936639","#a68a64","#414833","#656d4a","#e9edc9","#faedcd"]};
+const TOOLS=[["pencil","✏️ 鉛筆"],["eraser","🧽 橡皮擦"],["fill","🪣 填色"],["picker","💉 吸管"],["line","📏 直線"],["rect","⬜ 矩形"]];
+function blankPixels(n){return new Array(n*n).fill(null)}
+function newLayer(name,n){return{name:name||"圖層",visible:true,opacity:1,pixels:blankPixels(n)}}
+const S={size:32,frames:[{layers:[newLayer("背景",32),newLayer("圖層 1",32)]}],activeFrame:0,activeLayer:1,
+tool:"pencil",color:"#e63946",recent:[],paletteName:"復古遊戲機",zoom:14,grid:true,onion:false,fps:8,playing:false};
+let undoStack=[],redoStack=[];
+function frame(){return S.frames[S.activeFrame]}
+function layer(){return frame().layers[S.activeLayer]}
+function snapshot(){return JSON.stringify({size:S.size,frames:S.frames,activeFrame:S.activeFrame,activeLayer:S.activeLayer})}
+function restore(j){const o=JSON.parse(j);S.size=o.size;S.frames=o.frames;S.activeFrame=o.activeFrame;S.activeLayer=o.activeLayer}
+function pushHistory(){undoStack.push(snapshot());if(undoStack.length>80)undoStack.shift();redoStack=[]}
+function undo(){if(!undoStack.length)return false;redoStack.push(snapshot());restore(undoStack.pop());renderAll();return true}
+function redo(){if(!redoStack.length)return false;undoStack.push(snapshot());restore(redoStack.pop());renderAll();return true}
+function inB(x,y){return x>=0&&y>=0&&x<S.size&&y<S.size}
+function setPixel(x,y,color,opts){opts=opts||{};if(!inB(x,y))return false;
+ const L=S.frames[opts.frame!=null?opts.frame:S.activeFrame].layers[opts.layer!=null?opts.layer:S.activeLayer];
+ if(!opts.noHistory)pushHistory();L.pixels[y*S.size+x]=color;return true}
+function getPixel(x,y,fi,li){if(!inB(x,y))return null;
+ const f=S.frames[fi!=null?fi:S.activeFrame];const L=f.layers[li!=null?li:S.activeLayer];return L.pixels[y*S.size+x]}
+function compositePixel(x,y,fi){const f=S.frames[fi!=null?fi:S.activeFrame];let c=null;
+ for(const L of f.layers){if(L.visible&&L.pixels[y*S.size+x])c=L.pixels[y*S.size+x]}return c}
+function floodFill(x,y,color,opts){opts=opts||{};if(!inB(x,y))return 0;
+ const L=layer(),target=L.pixels[y*S.size+x];if(target===color)return 0;
+ if(!opts.noHistory)pushHistory();let count=0;const stack=[[x,y]],seen=new Set();
+ while(stack.length){const[cx,cy]=stack.pop();const k=cy*S.size+cx;
+  if(seen.has(k)||!inB(cx,cy)||L.pixels[k]!==target)continue;seen.add(k);L.pixels[k]=color;count++;
+  stack.push([cx+1,cy],[cx-1,cy],[cx,cy+1],[cx,cy-1])}return count}
+function linePoints(x0,y0,x1,y1){const pts=[];let dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1,err=dx+dy;
+ while(true){pts.push([x0,y0]);if(x0===x1&&y0===y1)break;const e2=2*err;
+  if(e2>=dy){err+=dy;x0+=sx}if(e2<=dx){err+=dx;y0+=sy}}return pts}
+function drawLine(x0,y0,x1,y1,color,opts){opts=opts||{};if(!opts.noHistory)pushHistory();
+ const pts=linePoints(x0,y0,x1,y1);pts.forEach(p=>setPixel(p[0],p[1],color,{noHistory:true}));return pts.length}
+function drawRect(x0,y0,x1,y1,color,filled,opts){opts=opts||{};if(!opts.noHistory)pushHistory();let n=0;
+ const xa=Math.min(x0,x1),xb=Math.max(x0,x1),ya=Math.min(y0,y1),yb=Math.max(y0,y1);
+ for(let y=ya;y<=yb;y++)for(let x=xa;x<=xb;x++){if(filled||x===xa||x===xb||y===ya||y===yb){if(setPixel(x,y,color,{noHistory:true}))n++}}return n}
+function addLayer(name){pushHistory();frame().layers.push(newLayer(name||("圖層 "+frame().layers.length),S.size));
+ S.activeLayer=frame().layers.length-1;renderAll();return S.activeLayer}
+function deleteLayer(i){if(frame().layers.length<=1)return false;pushHistory();frame().layers.splice(i,1);
+ S.activeLayer=Math.max(0,Math.min(S.activeLayer,frame().layers.length-1));renderAll();return true}
+function moveLayer(i,dir){const j=i+dir;if(j<0||j>=frame().layers.length)return false;pushHistory();
+ const t=frame().layers[i];frame().layers[i]=frame().layers[j];frame().layers[j]=t;
+ if(S.activeLayer===i)S.activeLayer=j;renderAll();return true}
+function addFrame(){pushHistory();S.frames.splice(S.activeFrame+1,0,{layers:[newLayer("圖層 1",S.size)]});
+ S.activeFrame++;S.activeLayer=0;renderAll();return S.activeFrame}
+function duplicateFrame(){pushHistory();const copy=JSON.parse(JSON.stringify(frame()));
+ S.frames.splice(S.activeFrame+1,0,copy);S.activeFrame++;renderAll();return S.activeFrame}
+function deleteFrame(){if(S.frames.length<=1)return false;pushHistory();S.frames.splice(S.activeFrame,1);
+ S.activeFrame=Math.max(0,S.activeFrame-1);S.activeLayer=0;renderAll();return true}
+function setSize(n){pushHistory();const old=S.size;S.size=n;
+ S.frames.forEach(f=>f.layers.forEach(L=>{const np=blankPixels(n);
+  for(let y=0;y<Math.min(old,n);y++)for(let x=0;x<Math.min(old,n);x++)np[y*n+x]=L.pixels[y*old+x];L.pixels=np}));
+ renderAll()}
+function setColor(c){S.color=c;S.recent=[c].concat(S.recent.filter(r=>r!==c)).slice(0,10);renderPalette()}
+function clearLayer(){pushHistory();layer().pixels=blankPixels(S.size);renderAll()}
+function serializeProject(){return JSON.stringify({app:"pixel-studio",version:1,size:S.size,frames:S.frames})}
+function loadProject(json){const o=typeof json==="string"?JSON.parse(json):json;
+ if(!o||!Array.isArray(o.frames)||!o.frames.length)throw new Error("格式錯誤");
+ pushHistory();S.size=o.size;S.frames=o.frames;S.activeFrame=0;S.activeLayer=0;renderAll();return true}
+/* ---- rendering ---- */
+const $=id=>document.getElementById(id);
+function drawTo(ctx,fi,scale,ox,oy){const f=S.frames[fi];
+ for(const L of f.layers){if(!L.visible)continue;ctx.globalAlpha=L.opacity;
+  for(let y=0;y<S.size;y++)for(let x=0;x<S.size;x++){const c=L.pixels[y*S.size+x];
+   if(c){ctx.fillStyle=c;ctx.fillRect(ox+x*scale,oy+y*scale,scale,scale)}}}
+ ctx.globalAlpha=1}
+function render(){const cv=$("cv");if(!cv)return;const px=S.size*S.zoom;cv.width=px;cv.height=px;
+ const ctx=cv.getContext&&cv.getContext("2d");if(!ctx)return;
+ for(let y=0;y<S.size;y++)for(let x=0;x<S.size;x++){ctx.fillStyle=(x+y)%2?"#e8e8e8":"#ffffff";
+  ctx.fillRect(x*S.zoom,y*S.zoom,S.zoom,S.zoom)}
+ if(S.onion&&S.activeFrame>0){ctx.globalAlpha=.35;drawTo(ctx,S.activeFrame-1,S.zoom,0,0);ctx.globalAlpha=1}
+ drawTo(ctx,S.activeFrame,S.zoom,0,0);
+ if(S.grid&&S.zoom>=6){ctx.strokeStyle="rgba(0,0,0,.18)";ctx.beginPath();
+  for(let i=0;i<=S.size;i++){ctx.moveTo(i*S.zoom,0);ctx.lineTo(i*S.zoom,px);ctx.moveTo(0,i*S.zoom);ctx.lineTo(px,i*S.zoom)}ctx.stroke()}
+ renderPreview(S.activeFrame)}
+function renderPreview(fi){const pv=$("preview");if(!pv)return;const ctx=pv.getContext&&pv.getContext("2d");if(!ctx)return;
+ ctx.clearRect(0,0,128,128);drawTo(ctx,fi,128/S.size,0,0)}
+function renderTools(){$("tools").innerHTML=TOOLS.map(t=>
+ `<button data-tool="${t[0]}" class="${S.tool===t[0]?"on":""}">${t[1]}</button>`).join("");
+ document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{S.tool=b.dataset.tool;renderTools()})}
+function renderPalette(){const pal=PALETTES[S.paletteName];
+ $("palette").innerHTML=pal.map(c=>`<button class="sw ${S.color===c?"on":""}" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join("");
+ document.querySelectorAll("#palette .sw").forEach(b=>b.onclick=()=>setColor(b.dataset.c));
+ $("recent").innerHTML=S.recent.map(c=>`<button class="sw" data-r="${c}" style="background:${c}" aria-label="${c}"></button>`).join("");
+ document.querySelectorAll("#recent .sw").forEach(b=>b.onclick=()=>setColor(b.dataset.r));
+ $("curColor").textContent=S.color;const cp=$("colorPick");if(cp)cp.value=S.color}
+function renderLayers(){const ls=frame().layers;
+ $("layers").innerHTML=ls.map((L,i)=>i).reverse().map(i=>{const L=ls[i];return `<div class="${i===S.activeLayer?"on":""}">
+ <button class="mini" data-eye="${i}">${L.visible?"👁":"🚫"}</button><span data-sel="${i}">${L.name}</span>
+ <input type="range" min="0" max="100" value="${Math.round(L.opacity*100)}" data-op="${i}" style="width:60px" title="不透明度">
+ <button class="mini" data-up="${i}">↑</button><button class="mini" data-down="${i}">↓</button>
+ <button class="mini" data-del="${i}">✕</button></div>`}).join("");
+ const q=s=>document.querySelectorAll(s);
+ q("[data-sel]").forEach(e=>e.onclick=()=>{S.activeLayer=+e.dataset.sel;renderLayers()});
+ q("[data-eye]").forEach(e=>e.onclick=()=>{const L=ls[+e.dataset.eye];L.visible=!L.visible;renderAll()});
+ q("[data-op]").forEach(e=>e.oninput=()=>{ls[+e.dataset.op].opacity=e.value/100;render()});
+ q("[data-up]").forEach(e=>e.onclick=()=>moveLayer(+e.dataset.up,1));
+ q("[data-down]").forEach(e=>e.onclick=()=>moveLayer(+e.dataset.down,-1));
+ q("[data-del]").forEach(e=>e.onclick=()=>deleteLayer(+e.dataset.del))}
+function renderFrames(){$("frames").innerHTML=S.frames.map((f,i)=>
+ `<button class="frameBtn ${i===S.activeFrame?"on":""}" data-f="${i}">${i+1}</button>`).join("");
+ document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{S.activeFrame=+b.dataset.f;
+  S.activeLayer=Math.min(S.activeLayer,frame().layers.length-1);renderAll()})}
+function renderAll(){render();renderLayers();renderFrames();renderTools();renderPalette();
+ const ss=$("sizeSel");if(ss)ss.value=String(S.size)}
+function msg(t){$("msg").textContent=t}
+function download(name,href){const a=document.createElement("a");a.href=href;a.download=name;a.click()}
+function exportPNG(scale){const c=document.createElement("canvas");c.width=c.height=S.size*scale;
+ const ctx=c.getContext("2d");if(!ctx)return null;ctx.imageSmoothingEnabled=false;
+ drawTo(ctx,S.activeFrame,scale,0,0);return c}
+function exportSheet(scale){const c=document.createElement("canvas");
+ c.width=S.size*scale*S.frames.length;c.height=S.size*scale;const ctx=c.getContext("2d");if(!ctx)return null;
+ S.frames.forEach((f,i)=>drawTo(ctx,i,scale,i*S.size*scale,0));return c}
+/* ---- pointer ---- */
+let drawing=false,startPt=null,historyPushed=false;
+function posOf(e){const r=$("cv").getBoundingClientRect();
+ const x=Math.floor((e.clientX-r.left)/r.width*S.size),y=Math.floor((e.clientY-r.top)/r.height*S.size);
+ return[Math.max(0,Math.min(S.size-1,x)),Math.max(0,Math.min(S.size-1,y))]}
+function applyAt(x,y){if(S.tool==="pencil")setPixel(x,y,S.color,{noHistory:true});
+ else if(S.tool==="eraser")setPixel(x,y,null,{noHistory:true});render()}
+function init(){
+ const ps=$("palSel");ps.innerHTML=Object.keys(PALETTES).map(k=>`<option>${k}</option>`).join("");
+ ps.onchange=()=>{S.paletteName=ps.value;renderPalette()};
+ $("colorPick").oninput=e=>setColor(e.target.value);
+ $("sizeSel").onchange=e=>setSize(+e.target.value);
+ $("zoom").oninput=e=>{S.zoom=+e.target.value;render()};
+ $("gridChk").onchange=e=>{S.grid=e.target.checked;render()};
+ $("onionChk").onchange=e=>{S.onion=e.target.checked;render()};
+ $("undoBtn").onclick=undo;$("redoBtn").onclick=redo;
+ $("clearBtn").onclick=()=>{if(confirm("確定清除目前圖層？"))clearLayer()};
+ $("addLayer").onclick=()=>addLayer();
+ $("addFrame").onclick=addFrame;$("dupFrame").onclick=duplicateFrame;$("delFrame").onclick=deleteFrame;
+ let timer=null,playIdx=0;
+ $("fps").oninput=e=>{S.fps=+e.target.value;$("fpsV").textContent=S.fps;
+  if(timer){clearInterval(timer);timer=setInterval(tick,1000/S.fps)}};
+ function tick(){playIdx=(playIdx+1)%S.frames.length;renderPreview(playIdx)}
+ $("playBtn").onclick=()=>{S.playing=!S.playing;
+  $("playBtn").textContent=S.playing?"⏸ 停止":"▶ 播放預覽";
+  if(S.playing){playIdx=S.activeFrame;timer=setInterval(tick,1000/S.fps)}
+  else{clearInterval(timer);renderPreview(S.activeFrame)}};
+ $("expPng").onclick=()=>{const c=exportPNG(+$("scaleSel").value);if(c)download("pixel-art.png",c.toDataURL("image/png"))};
+ $("expSheet").onclick=()=>{const c=exportSheet(+$("scaleSel").value);if(c)download("sprite-sheet.png",c.toDataURL("image/png"))};
+ $("saveBtn").onclick=()=>{try{localStorage.setItem("pixel-studio-project",serializeProject());msg("✅ 已儲存到本機")}catch(e){msg("儲存失敗："+e.message)}};
+ $("loadBtn").onclick=()=>{const j=localStorage.getItem("pixel-studio-project");
+  if(!j){msg("沒有本機存檔");return}try{loadProject(j);msg("✅ 已載入")}catch(e){msg("載入失敗："+e.message)}};
+ $("expJson").onclick=()=>download("pixel-project.json","data:application/json;charset=utf-8,"+encodeURIComponent(serializeProject()));
+ $("impJson").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{loadProject(t);msg("✅ 已匯入")}catch(err){msg("匯入失敗："+err.message)}})};
+ const cv=$("cv");
+ cv.addEventListener("pointerdown",e=>{e.preventDefault();cv.setPointerCapture&&cv.setPointerCapture(e.pointerId);
+  const[x,y]=posOf(e);
+  if(S.tool==="picker"){const c=compositePixel(x,y);if(c)setColor(c);return}
+  pushHistory();historyPushed=true;drawing=true;startPt=[x,y];
+  if(S.tool==="fill"){floodFill(x,y,S.color,{noHistory:true});render();drawing=false}
+  else if(S.tool==="pencil"||S.tool==="eraser")applyAt(x,y)});
+ cv.addEventListener("pointermove",e=>{if(!drawing)return;e.preventDefault();const[x,y]=posOf(e);
+  if(S.tool==="pencil"||S.tool==="eraser")applyAt(x,y)});
+ cv.addEventListener("pointerup",e=>{if(!drawing)return;drawing=false;const[x,y]=posOf(e);
+  if(S.tool==="line")drawLine(startPt[0],startPt[1],x,y,S.color,{noHistory:true});
+  if(S.tool==="rect")drawRect(startPt[0],startPt[1],x,y,S.color,false,{noHistory:true});
+  render()});
+ document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="z"){e.preventDefault();e.shiftKey?redo():undo()}});
+ renderAll();
+}
+window.__app={state:S,PALETTES,TOOLS,setPixel,getPixel,compositePixel,floodFill,drawLine,drawRect,linePoints,
+ addLayer,deleteLayer,moveLayer,addFrame,duplicateFrame,deleteFrame,setSize,setColor,clearLayer,
+ undo,redo,serializeProject,loadProject,exportPNG,exportSheet,
+ historySizes:()=>({undo:undoStack.length,redo:redoStack.length})};
+if(document.body)init();else document.addEventListener("DOMContentLoaded",init);
+</script></body></html>
